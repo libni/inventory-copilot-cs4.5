@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # Base de datos MySQL
+  database:
+    image: mysql:8.0
+    container_name: inventario_db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: inventario_andamios
+      MYSQL_USER: inventario_user
+      MYSQL_PASSWORD: inventario_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schemas:/docker-entrypoint-initdb.d
+    networks:
+      - inventario_network
+
+  # Backend API
+  backend:
+    build: 
+      context: ./src/backend
+      dockerfile: Dockerfile
+    container_name: inventario_backend
+    environment:
+      NODE_ENV: development
+      DB_HOST: database
+      DB_PORT: 3306
+      DB_NAME: inventario_andamios
+      DB_USER: inventario_user
+      DB_PASSWORD: inventario_pass
+      JWT_SECRET: tu-super-secreto-jwt-aqui
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - database
+    volumes:
+      - ./src/backend:/app
+      - /app/node_modules
+    networks:
+      - inventario_network
+    command: npm run dev
+
+  # Frontend React
+  frontend:
+    build:
+      context: ./src/frontend
+      dockerfile: Dockerfile
+    container_name: inventario_frontend
+    environment:
+      REACT_APP_API_URL: http://localhost:3000/api/v1
+    ports:
+      - "3001:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./src/frontend:/app
+      - /app/node_modules
+    networks:
+      - inventario_network
+    command: npm start
+
+volumes:
+  mysql_data:
+
+networks:
+  inventario_network:
+    driver: bridge
